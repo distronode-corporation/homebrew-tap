@@ -119,7 +119,7 @@ for bad in "" "1" "1.2.3.4" "v1.2.3" "1.2.3-beta" "1.2/e" "1.2;rm" $'1.2\n3' " 1
   expect_refusal "district-ai-cask.sh refuses version '${bad//$'\n'/\\n}'" "$scripts/district-ai-cask.sh" "$bad" 1 "$good_sha"
   expect_refusal "bridgewatch-cask.sh refuses version '${bad//$'\n'/\\n}'" "$scripts/bridgewatch-cask.sh" "$bad" "$good_sha"
 done
-for bad in "" "1.2" "1.2.3.4" "v1.2.3" "1.2.3-beta" "1.2.3/e" $'1.2.3\n'; do
+for bad in "" "1.2" "1.2.3.4" "v1.2.3" "1.2.3-beta" "1.2.3/e" "1.2.3;rm" " 1.2.3" $'1.2.3\n'; do
   expect_refusal "worldinmotion-formula.sh refuses version '${bad//$'\n'/\\n}'" "$scripts/worldinmotion-formula.sh" "$bad" "$good_sha"
 done
 for bad in "" "x" "1.0" "-1" "12a" "1/e"; do
