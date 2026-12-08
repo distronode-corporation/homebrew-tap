@@ -63,6 +63,8 @@ jobs:
     timeout-minutes: 20
     env:
       TAP: distronode-corporation/tap
+      # Nothing after the setup step may move Homebrew off the release it chose.
+      HOMEBREW_NO_AUTO_UPDATE: "1"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -79,6 +81,15 @@ jobs:
           set -euo pipefail
           eval "$(/home/linuxbrew/.linuxbrew/bin/brew shellenv)"
           brew update --quiet
+          # ⚠️ HOLD while Homebrew 7.0.20 is current (2026-12-08). 7.0.20 (Homebrew/brew#24911,
+          # "api/internal: respect SimulateSystem tag changes") makes `brew audit --os all
+          # --arch all` download the internal API file for the generic `x86_64_macos` tag,
+          # which formulae.brew.sh does not publish (404), so every audit errors before it
+          # judges a cask. Step back to 7.0.19 only while 7.0.20 is the release `brew update`
+          # lands on: a newer release runs as usual and shows whether the fix is in.
+          if [ "$(brew --version | head -n 1)" = "Homebrew 7.0.20" ]; then
+            git -C "$(brew --repository)" -c advice.detachedHead=false checkout --quiet 7.0.19
+          fi
           brew --version
           tap_dir="$(brew --repository)/Library/Taps/distronode-corporation/homebrew-tap"
           mkdir -p "$(dirname "$tap_dir")"
