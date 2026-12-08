@@ -14,8 +14,9 @@ reviews:
     - path: "Formula/**/*.rb"
       instructions: >-
         Every downloaded artifact url is https with a sha256 (a livecheck url
-        carries none); no curl-pipe-shell in install or post_install; livecheck
-        present.
+        carries none); no curl-pipe-shell in install or post_install; `brew
+        livecheck` must work, through a livecheck block or a url Homebrew checks
+        by itself (an npm or GitHub release url).
     - path: "Casks/**/*.rb"
       instructions: >-
         Every downloaded artifact url is https with a sha256 (a livecheck url
