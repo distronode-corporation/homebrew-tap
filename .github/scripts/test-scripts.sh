@@ -18,6 +18,8 @@
 #   non-zero with a FATAL message and print nothing on stdout.
 # - changelog-add.sh: every placement rule and every refusal, on scratch copies.
 # - release.sh: the CalVer tag rule and the release notes, in a scratch repository.
+# - The merge queue: audit.yml and codeql.yml, which produce the required checks, run on
+#   merge_group and cancel superseded queue runs.
 #
 # Run from the repository root. It needs bash, git, awk, sed and grep, and writes only
 # under a temporary directory it removes. Exit status 0 means every test passed.
@@ -397,6 +399,24 @@ expect_refusal "release.sh notes refuses one argument" in_repo notes "$two"
 printf '# Changelog\n\nNo days.\n' >"$repo/CHANGELOG.md"
 g commit --quiet -am none
 expect_refusal "release.sh notes refuses a first release with no dated section" in_repo notes "" "$(g rev-parse HEAD)"
+
+# The merge queue: each workflow behind a required check (audit.yml and codeql.yml) runs on
+# merge_group, or a queued pull request waits for a check that never reports, and its queue
+# runs cancel in flight like pull request runs, while a run on main never does.
+for wf in audit codeql; do
+  f="$root/.github/workflows/$wf.yml"
+  triggers="$(awk '/^on:/ { on = 1; next } on && /^[^ #]/ { exit } on' "$f")"
+  if printf '%s\n' "$triggers" | grep -A 1 -x '  merge_group:' | grep -qx '    types: \[checks_requested\]'; then
+    ok "$wf.yml runs on merge_group (checks_requested)"
+  else
+    not_ok "$wf.yml runs on merge_group (checks_requested)"
+  fi
+  if grep -qxF "  cancel-in-progress: \${{ github.event_name == 'pull_request' || github.event_name == 'merge_group' }}" "$f"; then
+    ok "$wf.yml cancels superseded pull request and merge-queue runs, never a main run"
+  else
+    not_ok "$wf.yml cancels superseded pull request and merge-queue runs, never a main run"
+  fi
+done
 
 echo
 echo "$passed passed, $failed failed"
