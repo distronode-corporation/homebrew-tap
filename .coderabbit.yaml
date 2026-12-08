@@ -13,9 +13,11 @@ reviews:
   path_instructions:
     - path: "Formula/**/*.rb"
       instructions: >-
-        Every url is https with a sha256; no curl-pipe-shell in install or
-        post_install; livecheck present.
+        Every downloaded artifact url is https with a sha256 (a livecheck url
+        carries none); no curl-pipe-shell in install or post_install; livecheck
+        present.
     - path: "Casks/**/*.rb"
       instructions: >-
-        Every url is https with a sha256; zap paths stay inside the app's own
-        folders.
+        Every downloaded artifact url is https with a sha256 (a livecheck url
+        carries none). zap removes only the app's own folders and files, such as
+        its LaunchAgent plist, never a shared location.
