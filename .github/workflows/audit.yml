@@ -4,9 +4,9 @@
 
 name: Audit
 
-# Every check this tap has, on every push to main and every pull request, and once a
-# week so that a check whose answer changes without a push (a new Homebrew audit rule,
-# a release URL that stopped resolving) still reports:
+# Every check this tap has, on every push to main, every pull request and every
+# merge-queue run, and once a week so that a check whose answer changes without a push
+# (a new Homebrew audit rule, a release URL that stopped resolving) still reports:
 #
 # - `brew`: `brew style` and `brew audit` over every cask in Casks/ and every formula in
 #   Formula/. With neither it still sets Homebrew up and taps this repository, so the
@@ -39,6 +39,8 @@ on:
   push:
     branches: [main]
   pull_request:
+  merge_group:
+    types: [checks_requested]
   schedule:
     # Weekly, Monday, 30 minutes after scorecard.yml's '17 6 * * 1' so the two weekly
     # runs do not queue against each other.
@@ -50,11 +52,12 @@ on:
 permissions:
   contents: read
 
-# Per ref, and only pull requests cancel in flight: a superseded pull request run is
-# waste, a superseded main run is history.
+# Per ref, and pull requests and merge-queue runs cancel in flight: a superseded pull
+# request run is waste, a superseded main run is history. A re-queued entry reuses its queue
+# ref, so without this its new run waits behind the dead run of the removed entry.
 concurrency:
   group: audit-${{ github.event_name }}-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || github.event_name == 'merge_group' }}
 
 jobs:
   brew:
