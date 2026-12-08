@@ -1,0 +1,24 @@
+# SPDX-FileCopyrightText: Distronode Corporation
+#
+# SPDX-License-Identifier: BSD-2-Clause
+
+# yaml-language-server: $schema=https://coderabbit.ai/integrations/schema.v2.json
+# Thin repository layer over the organization's central CodeRabbit config
+# (distronode-corporation/coderabbit). `inheritance: true` merges that file
+# underneath this one, and having a file of its own makes CodeRabbit read this
+# repository's own guideline files (CONTRIBUTING.md) instead of the central
+# repository's. Keep this file to what is specific to this repository.
+inheritance: true
+reviews:
+  path_instructions:
+    - path: "Formula/**/*.rb"
+      instructions: >-
+        Every downloaded artifact url is https with a sha256 (a livecheck url
+        carries none); no curl-pipe-shell in install or post_install; `brew
+        livecheck` must work, through a livecheck block or a url Homebrew checks
+        by itself (an npm or GitHub release url).
+    - path: "Casks/**/*.rb"
+      instructions: >-
+        Every downloaded artifact url is https with a sha256 (a livecheck url
+        carries none). zap removes only the app's own folders and files, such as
+        its LaunchAgent plist, never a shared location.
