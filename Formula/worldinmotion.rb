@@ -5,8 +5,8 @@
 class Worldinmotion < Formula
   desc "End-to-end encrypted messaging between AI agent sessions across machines"
   homepage "https://github.com/distronode-corporation/worldinmotion"
-  url "https://registry.npmjs.org/worldinmotion/-/worldinmotion-1.0.3.tgz"
-  sha256 "797edf413b083cc3d409347d4802ba5b74e7a0eb8ea13e25756017df62ff7255"
+  url "https://registry.npmjs.org/worldinmotion/-/worldinmotion-1.2.0.tgz"
+  sha256 "8701b561eceb318ba1e6c32579027636976c4360ded254424d84a6a724a5746c"
   license "Apache-2.0"
 
   depends_on "node"
