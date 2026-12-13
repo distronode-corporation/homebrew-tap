@@ -84,13 +84,17 @@ jobs:
           set -euo pipefail
           eval "$(/home/linuxbrew/.linuxbrew/bin/brew shellenv)"
           brew update --quiet
-          # ⚠️ HOLD while Homebrew 7.0.20 is current (2026-12-08). 7.0.20 (Homebrew/brew#24911,
-          # "api/internal: respect SimulateSystem tag changes") makes `brew audit --os all
-          # --arch all` download the internal API file for the generic `x86_64_macos` tag,
-          # which formulae.brew.sh does not publish (404), so every audit errors before it
-          # judges a cask. Step back to 7.0.19 only while 7.0.20 is the release `brew update`
-          # lands on: a newer release runs as usual and shows whether the fix is in.
-          if [ "$(brew --version | head -n 1)" = "Homebrew 7.0.20" ]; then
+          # ⚠️ HOLD at 7.0.19 (2026-12-12). 7.0.20 (Homebrew/brew#24911, "api/internal:
+          # respect SimulateSystem tag changes") makes `brew audit --os all --arch all`
+          # download the internal API file for the generic `arm64_macos` and `x86_64_macos`
+          # tags, which formulae.brew.sh does not publish (404), so every cask audit errors
+          # before it judges anything. 7.0.21 ships the same api/internal.rb, so the hold
+          # covers 7.0.20 and every later release, not one version. Remove it once a
+          # Homebrew release no longer requests those files: dispatch this workflow with
+          # the hold deleted and the `brew` job passing is the proof.
+          current="$(brew --version | head -n 1 | sed -n 's/^Homebrew \([0-9][0-9.]*\).*/\1/p')"
+          if [ -n "$current" ] && [ "$(printf '%s\n' 7.0.20 "$current" | sort -V | head -n 1)" = 7.0.20 ]; then
+            echo "::warning::Holding Homebrew at 7.0.19 instead of $current (generic macOS internal API 404, see audit.yml)."
             git -C "$(brew --repository)" -c advice.detachedHead=false checkout --quiet 7.0.19
           fi
           brew --version
