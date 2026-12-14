@@ -1,0 +1,12 @@
+# SPDX-FileCopyrightText: Distronode Corporation
+#
+# SPDX-License-Identifier: BSD-2-Clause
+
+# actionlint configuration. `brew style` lints a tap's workflows with the tap's own
+# .github/actionlint.yaml when it has one, and with Homebrew's otherwise, whose list of
+# configuration variables is Homebrew's; the lint job's actionlint reads this file too.
+# Every Actions variable a workflow reads is listed here, so a misspelt one still fails.
+config-variables:
+  # wim-notify.yml: where the failure notice goes.
+  - WIM_CI_RECIPIENT
+  - WIM_CI_TO
