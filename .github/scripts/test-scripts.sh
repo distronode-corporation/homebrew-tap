@@ -20,6 +20,7 @@
 # - release.sh: the CalVer tag rule and the release notes, in a scratch repository.
 # - The merge queue: audit.yml and codeql.yml, which produce the required checks, run on
 #   merge_group and cancel superseded queue runs.
+# - release.yml: the gitsign download retries, within a limit the tag job has room for.
 #
 # Run from the repository root. It needs bash, git, awk, sed and grep, and writes only
 # under a temporary directory it removes. Exit status 0 means every test passed.
@@ -417,6 +418,15 @@ for wf in audit codeql; do
     not_ok "$wf.yml cancels superseded pull request and merge-queue runs, never a main run"
   fi
 done
+
+# The gitsign download in release.yml: one transient error or hang is retried instead of
+# failing the release, and the limits on each attempt and on all of them together leave
+# the tag job's 10 minutes room to sign.
+if grep -qF "curl -fsSL --proto '=https' --retry 3 --retry-all-errors --max-time 60 --retry-max-time 240 -o \"\$RUNNER_TEMP/bin/gitsign\"" "$root/.github/workflows/release.yml"; then
+  ok "release.yml retries the gitsign download, within a time limit"
+else
+  not_ok "release.yml retries the gitsign download, within a time limit"
+fi
 
 echo
 echo "$passed passed, $failed failed"
