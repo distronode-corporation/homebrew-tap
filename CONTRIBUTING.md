@@ -116,7 +116,6 @@ script tests, which CI runs as the `lint` and `script tests` jobs:
 ```sh
 shellcheck --severity=style .github/scripts/*.sh
 actionlint
-reuse lint
 .github/scripts/test-scripts.sh
 .github/scripts/coverage.sh   # needs bashcov and jq; fails below 100 percent
 ```
@@ -124,6 +123,10 @@ reuse lint
 `test-scripts.sh` needs only bash, git and the usual text tools. It regenerates every
 recipe from its own version and checksum and compares it byte for byte, so a recipe
 edited without its generator (or the other way round) fails it.
+
+For any new file, run the separate REUSE check with `pipx run reuse lint`.
+If REUSE cannot detect file encodings, run
+`pipx run --spec 'reuse[charset-normalizer]' reuse lint`.
 
 ## Coding standards
 
