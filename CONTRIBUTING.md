@@ -116,6 +116,7 @@ script tests, which CI runs as the `lint` and `script tests` jobs:
 ```sh
 shellcheck --severity=style .github/scripts/*.sh
 actionlint
+reuse lint
 .github/scripts/test-scripts.sh
 .github/scripts/coverage.sh   # needs bashcov and jq; fails below 100 percent
 ```
@@ -195,6 +196,11 @@ pull request and once a week:
 - **lint:** ShellCheck over `.github/scripts/*.sh` and actionlint over the workflows.
 - **script tests:** `test-scripts.sh` under bashcov; fails on any failing test or below
   100 percent line coverage of the measured scripts.
+- **REUSE:** [the REUSE workflow](.github/workflows/reuse.yml) runs `reuse lint`
+  to check every file for SPDX copyright and licence information. For a missing
+  header, run
+  `reuse annotate --license BSD-2-Clause --copyright "Distronode Corporation" --exclude-year <file>`.
+  For a file that cannot carry a comment, add an entry in `REUSE.toml`.
 - **gitleaks:** secrets anywhere in the history.
 - **hygiene:** no en or em dashes in any tracked file (use commas, periods or
   parentheses), and `Casks/` and `Formula/` hold only `.rb` files.
