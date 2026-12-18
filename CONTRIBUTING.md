@@ -216,13 +216,33 @@ since the previous tag. A maintainer can also run it from the
 Actions tab (`workflow_dispatch`, `main` only) to tag `main`'s head. How to verify a
 tag is in [SECURITY-MODEL.md](SECURITY-MODEL.md#verifying-a-release).
 
+## Dependencies
+
+The tap has no package dependencies of its own. How the recipes, the actions the
+workflows use and the tools CI installs are pinned and kept current is in
+[SECURITY-MODEL.md](SECURITY-MODEL.md#how-dependencies-are-kept-current). Choosing,
+pinning and tracking a dependency follows the organization's
+[dependency policy](https://github.com/distronode-corporation/.github/blob/main/GOVERNANCE.md#dependencies).
+
 ## Commits
 
 Conventional Commits are not required. What is required is that the message says
 **why**: the diff already says what.
 
-Maintainers commit as `Distronode <opensource@distronode.com>`. Contributors commit
-under their own name; there is no CLA and no sign-off requirement.
+Maintainers commit as `Distronode <opensource@distronode.com>`. Contributors commit under
+their own name; there is no CLA.
+
+Every commit carries a
+[Developer Certificate of Origin](https://developercertificate.org/) sign-off: a
+`Signed-off-by:` line naming the commit's author, which `git commit -s` adds. It
+certifies that you wrote the change, or otherwise have the right to submit it under the
+project's licence. The `dco` check fails a pull request with a commit that lacks one; add
+it with `git commit --amend --no-edit -s` for the last commit, or
+`git rebase --signoff origin/main` for several, then `git push --force-with-lease`.
+Dependabot's commits in its own pull requests are exempt. The bump workflows sign off
+their own commits as `github-actions[bot]`. The organization's
+[CONTRIBUTING.md](https://github.com/distronode-corporation/.github/blob/main/CONTRIBUTING.md#sign-off-developer-certificate-of-origin)
+has the details.
 
 ## Reporting bugs and asking questions
 

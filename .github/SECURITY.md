@@ -13,8 +13,9 @@ Include what you did, what happened, and what you expected. A proof of concept i
 welcome but not required. Never include a real token, session or anyone's personal
 data; if one is part of the problem, say where it appeared, not what it was.
 
-Expect an acknowledgement within a few working days. The rest of the process
-(assessment, a fix with a test that fails without it, a GitHub security advisory and a
+Expect an acknowledgement within 2 working days, an assessment within 7 days, and for a
+confirmed vulnerability a fix or a mitigation within 30 days of the report. The rest of
+the process (a fix with a test that fails without it, a GitHub security advisory and a
 CHANGELOG entry) is the organization's
 [vulnerability response](https://github.com/distronode-corporation/.github/blob/main/GOVERNANCE.md#vulnerability-response),
 which applies here. Reporters are credited in the advisory and in the CHANGELOG entry
