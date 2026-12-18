@@ -18,6 +18,12 @@ GitHub cancelled for a newer one. Each tag's GitHub Release lists the
 lines this file gained since the previous tag, so no entry is left out of the notes. How to verify a tag is in
 [SECURITY-MODEL.md](SECURITY-MODEL.md#verifying-a-release).
 
+## 2026-12-18
+
+### Changed
+
+- Every commit in a pull request carries a Developer Certificate of Origin sign-off, checked by `dco.yml`; the bump workflows sign off their own commits. CONTRIBUTING.md now names how dependencies are chosen and tracked.
+
 ## 2026-12-16
 
 ### Changed
