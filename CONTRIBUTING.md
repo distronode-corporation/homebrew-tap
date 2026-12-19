@@ -245,10 +245,11 @@ The `dco` check fails a pull request with a commit that lacks one; to fix your o
 commits, set `user.name` and `user.email` to yours and run
 `git commit --amend --no-edit --allow-empty -s --reset-author` for the last commit, or,
 when every commit on the branch is yours and none is a merge,
-`git rebase --exec 'git commit --amend --no-edit --allow-empty -s --reset-author' <base>`
-for several, where `<base>` is the base commit the failed check prints (it resets the
-author of every commit it replays, and drops merge commits with any change made inside
-one), then `git push --force-with-lease fork <branch>`.
+`git fetch origin <base> && git rebase --exec 'git commit --amend --no-edit --allow-empty -s --reset-author' <base>`
+for several, where `<base>` is the base commit the failed check prints (your clone may not
+have that commit yet, so fetch it from the tap first; the rebase resets the author of every
+commit it replays, and drops merge commits with any change made inside one), then
+`git push --force-with-lease fork <branch>`.
 Dependabot's commits in its own pull requests are exempt, and so is a merge commit that
 only joins its parents, as GitHub's "Update branch" makes. The bump workflows sign off
 their own commits as `github-actions[bot]`. The organization's
