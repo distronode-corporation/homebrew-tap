@@ -65,7 +65,7 @@ jobs:
     permissions:
       contents: write # push the bump branch
       pull-requests: write # open the pull request
-      actions: write # dispatch audit.yml on the branch
+      actions: write # dispatch audit.yml and dco.yml on the branch
     env:
       GH_TOKEN: ${{ github.token }}
       SOURCE: distronode-corporation/worldinmotion
@@ -214,7 +214,7 @@ jobs:
           git diff --cached --stat
           git switch --quiet -c "$branch"
           git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
-            commit --quiet -m "worldinmotion $VERSION" \
+            commit --quiet --signoff -m "worldinmotion $VERSION" \
             -m "From npm's worldinmotion@$VERSION and $SOURCE's release v$VERSION: the tarball's sha512 checked against the registry's integrity and its provenance attestation verified; its wim.mjs checked against SHA256SUMS and the asset digest, and the release's attestation verified."
           # The token reaches git as a header for this one push, never the stored config.
           auth="$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
@@ -225,7 +225,9 @@ jobs:
         if: steps.branch.outputs.pushed == 'true'
         env:
           BRANCH: ${{ steps.branch.outputs.branch }}
-        run: gh workflow run audit.yml --repo "$GITHUB_REPOSITORY" --ref "$BRANCH"
+        run: |
+          gh workflow run audit.yml --repo "$GITHUB_REPOSITORY" --ref "$BRANCH"
+          gh workflow run dco.yml --repo "$GITHUB_REPOSITORY" --ref "$BRANCH"
 
       - name: Open the pull request
         if: steps.release.outputs.proceed == 'true'

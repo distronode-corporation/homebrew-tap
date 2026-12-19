@@ -216,13 +216,52 @@ since the previous tag. A maintainer can also run it from the
 Actions tab (`workflow_dispatch`, `main` only) to tag `main`'s head. How to verify a
 tag is in [SECURITY-MODEL.md](SECURITY-MODEL.md#verifying-a-release).
 
+## Dependencies
+
+The tap ships no library code. Its recipes depend only on Homebrew itself (the
+`worldinmotion` formula on Homebrew's `node`), and the REUSE tool CI installs is pinned
+with hashes in `.github/reuse/requirements.txt`. How the recipes, the actions the
+workflows use and the tools CI installs are pinned and kept current is in
+[SECURITY-MODEL.md](SECURITY-MODEL.md#how-dependencies-are-kept-current). Choosing,
+pinning and tracking a dependency follows the organization's
+[dependency policy](https://github.com/distronode-corporation/.github/blob/main/GOVERNANCE.md#dependencies).
+
 ## Commits
 
 Conventional Commits are not required. What is required is that the message says
 **why**: the diff already says what.
 
-Maintainers commit as `Distronode <opensource@distronode.com>`. Contributors commit
-under their own name; there is no CLA and no sign-off requirement.
+Maintainers commit as `Distronode <opensource@distronode.com>`. Contributors commit under
+their own name; there is no CLA.
+
+Every commit carries a
+[Developer Certificate of Origin](https://developercertificate.org/) sign-off: a
+`Signed-off-by:` line that matches the commit author's name and email exactly, apart from
+letter case. A plain `git commit -s` writes one from your git `user.name` and
+`user.email`, so it matches when those are the author's; when they differ, the `dco` check
+fails. A commit someone else wrote needs their sign-off, not yours. It certifies that you
+wrote the change, or otherwise have the right to submit it under the project's licence.
+The `dco` check fails a pull request with a commit that lacks one; to fix your own
+commits, set `user.name` and `user.email` to yours and run
+`git commit --amend --no-edit --allow-empty -s --reset-author` for the last commit, when it
+is the only one without a sign-off, or, when every commit on the branch is yours and none
+is a merge, fix them all, where `<base>` is the base commit the failed check prints: run,
+if your clone is shallow (`git rev-parse --is-shallow-repository` prints `true`),
+`git fetch --unshallow <fork-url> <branch>` with your fork's URL and the pull request's branch,
+and go on only once the check above prints `false` (unshallowing from this repository cannot
+fetch commits that exist only in your fork), then
+`git fetch https://github.com/distronode-corporation/homebrew-tap.git <base>`, then
+`git rebase --reapply-cherry-picks --empty=keep --exec 'git commit --amend --no-edit --allow-empty -s --reset-author' <base>`
+(it keeps a commit even when its patch is already upstream, resets the author of every
+commit it replays, and drops merge commits with any change made inside one), then
+`git push --force-with-lease=<branch>:<head> fork HEAD:<branch>`, where `<head>` is the head
+commit the failed check prints, so the push replaces only that commit whatever your local
+branch is called.
+Dependabot's commits in its own pull requests are exempt, and so is a merge commit that
+only joins its parents, as GitHub's "Update branch" makes. The bump workflows sign off
+their own commits as `github-actions[bot]`. The organization's
+[CONTRIBUTING.md](https://github.com/distronode-corporation/.github/blob/main/CONTRIBUTING.md#sign-off-developer-certificate-of-origin)
+has the details.
 
 ## Reporting bugs and asking questions
 
