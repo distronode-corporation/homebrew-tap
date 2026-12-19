@@ -50,7 +50,7 @@ jobs:
     permissions:
       contents: write # push the bump branch
       pull-requests: write # open the pull request
-      actions: write # dispatch audit.yml on the branch
+      actions: write # dispatch audit.yml and dco.yml on the branch
     env:
       GH_TOKEN: ${{ github.token }}
       SOURCE: distronode-corporation/district-macos
@@ -160,7 +160,7 @@ jobs:
           git switch --quiet -c "$branch"
           git add "$CASK" CHANGELOG.md
           git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
-            commit --quiet -m "district-ai $VERSION,$BUILD" \
+            commit --quiet --signoff -m "district-ai $VERSION,$BUILD" \
             -m "From $SOURCE's release v$VERSION: sha256 checked against SHA256SUMS and the asset digest, provenance attestation verified."
           # The token reaches git as a header for this one push, never the stored config.
           auth="$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
@@ -171,7 +171,9 @@ jobs:
         if: steps.branch.outputs.pushed == 'true'
         env:
           BRANCH: ${{ steps.branch.outputs.branch }}
-        run: gh workflow run audit.yml --repo "$GITHUB_REPOSITORY" --ref "$BRANCH"
+        run: |
+          gh workflow run audit.yml --repo "$GITHUB_REPOSITORY" --ref "$BRANCH"
+          gh workflow run dco.yml --repo "$GITHUB_REPOSITORY" --ref "$BRANCH"
 
       - name: Open the pull request
         if: steps.release.outputs.proceed == 'true'
