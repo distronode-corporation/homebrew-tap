@@ -18,6 +18,12 @@ GitHub cancelled for a newer one. Each tag's GitHub Release lists the
 lines this file gained since the previous tag, so no entry is left out of the notes. How to verify a tag is in
 [SECURITY-MODEL.md](SECURITY-MODEL.md#verifying-a-release).
 
+## 2026-12-20
+
+### Changed
+
+- `bridgewatch` 2.3.0: bridgewatch 2.3.0 ([release notes](https://github.com/distronode-corporation/bridgewatch/releases/tag/v2.3.0)).
+
 ## 2026-12-16
 
 ### Changed

@@ -3,8 +3,8 @@
 # SPDX-License-Identifier: BSD-2-Clause
 
 cask "bridgewatch" do
-  version "2.2.0"
-  sha256 "2d8f23c72f289a2b843dc6f1c5b4eb30acdaf778426ea8fd938bfbfa551bc8c1"
+  version "2.3.0"
+  sha256 "8666bf1ebc6d4c258e0c44635812fc3a6f115b81836b3be9be41553122d9db28"
 
   url "https://github.com/distronode-corporation/bridgewatch/releases/download/v#{version}/bridgewatch_#{version}_universal.dmg"
   name "bridgewatch"
