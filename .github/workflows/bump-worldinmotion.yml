@@ -14,7 +14,7 @@ name: Bump worldinmotion
 #
 # - The formula already names that version: a notice, and success.
 # - npm's latest is OLDER than the formula: an error. A dist-tag moved back needs a
-#   person, never an automatic downgrade.
+#   person, never an automatic downgrade (.github/scripts/version-order.sh decides).
 # - Otherwise it refuses to go on unless every one of these holds:
 #   - the GitHub Release `v<version>` exists and is published;
 #   - the tarball the registry serves has the SHA-512 the registry records for it
@@ -99,12 +99,13 @@ jobs:
           fi
           current="$(sed -n "s|^  url \"https://registry.npmjs.org/$PACKAGE/-/$PACKAGE-\\(.*\\)\\.tgz\"\$|\\1|p" "$FORMULA" 2>/dev/null || true)"
           echo "npm latest: $version; formula: ${current:-none}"
-          if [ "$current" = "$version" ]; then
+          order="$(.github/scripts/version-order.sh "$current" "$version")"
+          if [ "$order" = same ]; then
             echo "::notice::$FORMULA already names $version. Nothing to bump."
             echo "proceed=false" >>"$GITHUB_OUTPUT"
             exit 0
           fi
-          if [ -n "$current" ] && [ "$(printf '%s\n' "$current" "$version" | sort -V | tail -n 1)" = "$current" ]; then
+          if [ "$order" = older ]; then
             echo "::error::npm's latest $PACKAGE is $version, older than the formula's $current. Not downgrading; a person decides."
             exit 1
           fi

@@ -18,6 +18,12 @@ GitHub cancelled for a newer one. Each tag's GitHub Release lists the
 lines this file gained since the previous tag, so no entry is left out of the notes. How to verify a tag is in
 [SECURITY-MODEL.md](SECURITY-MODEL.md#verifying-a-release).
 
+## 2026-12-21
+
+### Fixed
+
+- The district-ai and bridgewatch bump workflows refuse a latest release older than the cask, as the worldinmotion one does, instead of proposing a downgrade. All three compare versions through `.github/scripts/version-order.sh` (#74).
+
 ## 2026-12-20
 
 ### Changed

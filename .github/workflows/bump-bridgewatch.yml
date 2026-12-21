@@ -9,6 +9,9 @@ name: Bump bridgewatch
 # bump.yml, which does this for district-ai.
 #
 # - No release yet, or the cask already names the latest one: a notice, and success.
+# - The latest release is OLDER than the cask (a hotfix on an older line, or an older
+#   release marked Latest): an error. A release that moved back needs a person, never
+#   an automatic downgrade (.github/scripts/version-order.sh decides).
 # - Otherwise it needs exactly one `bridgewatch_<version>_universal.dmg` on a release
 #   tagged `v<version>`, downloads it, and refuses to go on unless its SHA-256 equals
 #   the digest GitHub records for the asset (bridgewatch publishes no SHA256SUMS) and
@@ -94,10 +97,15 @@ jobs:
           fi
           current="$(sed -n 's/^  version "\(.*\)"$/\1/p' "$CASK" 2>/dev/null || true)"
           echo "latest: $tag, $dmg; cask: ${current:-none}"
-          if [ "$current" = "$version" ]; then
+          order="$(.github/scripts/version-order.sh "$current" "$version")"
+          if [ "$order" = same ]; then
             echo "::notice::$CASK already names $version. Nothing to bump."
             echo "proceed=false" >>"$GITHUB_OUTPUT"
             exit 0
+          fi
+          if [ "$order" = older ]; then
+            echo "::error::$SOURCE's latest release is $version, older than the cask's $current. Not downgrading; a person decides."
+            exit 1
           fi
           {
             echo "proceed=true"
