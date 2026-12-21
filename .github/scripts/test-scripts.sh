@@ -442,13 +442,23 @@ expect_refusal "version-order.sh refuses a build on one side only" "$order" 1.0 
 expect_refusal "version-order.sh refuses a build on the current only" "$order" 1.0,1 1.1
 expect_refusal "version-order.sh refuses an empty build" "$order" 1.0, 1.1,
 expect_refusal "version-order.sh refuses shell text" "$order" 1.0 '1.1;touch x'
-expect_refusal "version-order.sh refuses a trailing newline" "$order" 1.0 "$(printf '1.1\nx')"
+expect_refusal "version-order.sh refuses an embedded newline" "$order" 1.0 $'1.1\nx'
+expect_refusal "version-order.sh refuses a trailing newline" "$order" 1.0 $'1.1\n'
+expect_refusal "version-order.sh refuses a trailing newline on the current" "$order" $'1.0\n' 1.1
 
 # Each bump workflow asks version-order.sh before it writes a recipe and stops with an
 # error on `older`, so a release that moved back is never proposed and auto-merged.
 # shellcheck disable=SC2016 # workflow text, matched literally
-for wf in bump bump-bridgewatch bump-worldinmotion; do
+for pair in bump:district-ai-cask bump-bridgewatch:bridgewatch-cask bump-worldinmotion:worldinmotion-formula; do
+  wf="${pair%%:*}"
   f="$root/.github/workflows/$wf.yml"
+  asked="$(grep -n -m 1 '^          order="$(.github/scripts/version-order.sh ' "$f" | cut -d: -f1)"
+  written="$(grep -n -m 1 "^          .github/scripts/${pair#*:}.sh " "$f" | cut -d: -f1)"
+  if [ -n "$asked" ] && [ -n "$written" ] && [ "$asked" -lt "$written" ]; then
+    ok "$wf.yml asks version-order.sh before it writes the recipe"
+  else
+    not_ok "$wf.yml asks version-order.sh before it writes the recipe" "version-order.sh at line '${asked}', ${pair#*:}.sh at line '${written}'"
+  fi
   if grep -qE '^          order="\$\(\.github/scripts/version-order\.sh "\$current" "\$version(,\$build)?"\)"$' "$f" &&
     grep -A 3 -xF '          if [ "$order" = older ]; then' "$f" | grep -q 'Not downgrading' &&
     grep -A 3 -xF '          if [ "$order" = older ]; then' "$f" | grep -qx '            exit 1'; then
