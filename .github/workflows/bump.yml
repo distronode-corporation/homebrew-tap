@@ -8,6 +8,9 @@ name: Bump district-ai
 # (distronode-corporation/district-macos), once a day and on demand.
 #
 # - No release yet, or the cask already names the latest one: a notice, and success.
+# - The latest release is OLDER than the cask, by version or, for the same version, by
+#   build number: an error. A release that moved back needs a person, never an
+#   automatic downgrade (.github/scripts/version-order.sh decides).
 # - Otherwise it downloads the release's .dmg and SHA256SUMS and refuses to go on
 #   unless the .dmg's SHA-256 equals both the SHA256SUMS entry and the digest GitHub
 #   records for the asset, and its build provenance attestation verifies (built by
@@ -92,10 +95,15 @@ jobs:
           fi
           current="$(sed -n 's/^  version "\(.*\)"$/\1/p' "$CASK" 2>/dev/null || true)"
           echo "latest: $tag, $dmg; cask: ${current:-none}"
-          if [ "$current" = "$version,$build" ]; then
+          order="$(.github/scripts/version-order.sh "$current" "$version,$build")"
+          if [ "$order" = same ]; then
             echo "::notice::$CASK already names $version,$build. Nothing to bump."
             echo "proceed=false" >>"$GITHUB_OUTPUT"
             exit 0
+          fi
+          if [ "$order" = older ]; then
+            echo "::error::$SOURCE's latest release is $version,$build, older than the cask's $current. Not downgrading; a person decides."
+            exit 1
           fi
           {
             echo "proceed=true"

@@ -20,6 +20,8 @@
 # - release.sh: the CalVer tag rule and the release notes, in a scratch repository.
 # - The merge queue: audit.yml and codeql.yml, which produce the required checks, run on
 #   merge_group and cancel superseded queue runs.
+# - version-order.sh: every ordering rule and every refusal, and that each bump workflow
+#   refuses an older release through it.
 # - release.yml: the gitsign download retries, within a limit the tag job has room for.
 #
 # Run from the repository root. It needs bash, git, awk, sed and grep, and writes only
@@ -400,6 +402,76 @@ expect_refusal "release.sh notes refuses one argument" in_repo notes "$two"
 printf '# Changelog\n\nNo days.\n' >"$repo/CHANGELOG.md"
 g commit --quiet -am none
 expect_refusal "release.sh notes refuses a first release with no dated section" in_repo notes "" "$(g rev-parse HEAD)"
+
+### version-order.sh
+
+order="$scripts/version-order.sh"
+# expect_order <current> <candidate> <answer>
+expect_order() {
+  local got status=0
+  got="$("$order" "$1" "$2" 2>"$work/err")" || status=$?
+  if [ "$status" = 0 ] && [ "$got" = "$3" ] && [ ! -s "$work/err" ]; then
+    ok "version-order.sh '$1' '$2' is $3"
+  else
+    not_ok "version-order.sh '$1' '$2' is $3" "status $status; stdout: $got; stderr: $(cat "$work/err")"
+  fi
+}
+expect_order 2.2.0 2.1.5 older
+expect_order 2.2.0 2.2.0 same
+expect_order 2.2.0 2.2.1 newer
+expect_order 2.2.0 3.0 newer
+expect_order "" 1.0 newer
+expect_order 1.2 1.2.0 same
+expect_order 1.2.10 1.2.9 older
+expect_order 1.9.0 1.10.0 newer
+expect_order 08.09 8.9 same
+expect_order 1.0,5 1.0,4 older
+expect_order 1.0,5 1.0,5 same
+expect_order 1.0,5 1.0,12 newer
+expect_order 1.1,1 1.0,99 older
+expect_order 1.0,99 1.1,1 newer
+expect_refusal "version-order.sh refuses one argument" "$order" 1.0
+expect_refusal "version-order.sh refuses three arguments" "$order" 1.0 1.1 1.2
+expect_refusal "version-order.sh refuses an empty candidate" "$order" 1.0 ""
+expect_refusal "version-order.sh refuses a candidate that is not a version" "$order" 1.0 latest
+expect_refusal "version-order.sh refuses a current that is not a version" "$order" v1.0 1.1
+expect_refusal "version-order.sh refuses a one-part version" "$order" 1.0 2
+expect_refusal "version-order.sh refuses a four-part version" "$order" 1.0 1.0.0.1
+expect_refusal "version-order.sh refuses a part over nine digits" "$order" 1.0 1.0000000000
+expect_refusal "version-order.sh refuses a build on one side only" "$order" 1.0 1.0,1
+expect_refusal "version-order.sh refuses a build on the current only" "$order" 1.0,1 1.1
+expect_refusal "version-order.sh refuses an empty build" "$order" 1.0, 1.1,
+expect_refusal "version-order.sh refuses shell text" "$order" 1.0 '1.1;touch x'
+expect_refusal "version-order.sh refuses an embedded newline" "$order" 1.0 $'1.1\nx'
+expect_refusal "version-order.sh refuses a trailing newline" "$order" 1.0 $'1.1\n'
+expect_refusal "version-order.sh refuses a trailing newline on the current" "$order" $'1.0\n' 1.1
+
+# Each bump workflow asks version-order.sh before it writes a recipe and stops with an
+# error on `older`, so a release that moved back is never proposed and auto-merged.
+# shellcheck disable=SC2016 # workflow text, matched literally
+for pair in bump:district-ai-cask bump-bridgewatch:bridgewatch-cask bump-worldinmotion:worldinmotion-formula; do
+  wf="${pair%%:*}"
+  f="$root/.github/workflows/$wf.yml"
+  asked="$(grep -n -m 1 '^          order="$(.github/scripts/version-order.sh ' "$f" | cut -d: -f1)"
+  written="$(grep -n -m 1 "^          .github/scripts/${pair#*:}.sh " "$f" | cut -d: -f1)"
+  if [ -n "$asked" ] && [ -n "$written" ] && [ "$asked" -lt "$written" ]; then
+    ok "$wf.yml asks version-order.sh before it writes the recipe"
+  else
+    not_ok "$wf.yml asks version-order.sh before it writes the recipe" "version-order.sh at line '${asked}', ${pair#*:}.sh at line '${written}'"
+  fi
+  if grep -qE '^          order="\$\(\.github/scripts/version-order\.sh "\$current" "\$version(,\$build)?"\)"$' "$f" &&
+    grep -A 3 -xF '          if [ "$order" = older ]; then' "$f" | grep -q 'Not downgrading' &&
+    grep -A 3 -xF '          if [ "$order" = older ]; then' "$f" | grep -qx '            exit 1'; then
+    ok "$wf.yml refuses to bump to an older release"
+  else
+    not_ok "$wf.yml refuses to bump to an older release"
+  fi
+  if grep -qE '^          if \[ "\$current" = ' "$f"; then
+    not_ok "$wf.yml compares versions only through version-order.sh" "$(grep -nE '^          if \[ "\$current" = ' "$f")"
+  else
+    ok "$wf.yml compares versions only through version-order.sh"
+  fi
+done
 
 # The merge queue: each workflow behind a required check (audit.yml and codeql.yml) runs on
 # merge_group, or a queued pull request waits for a check that never reports, and its queue
