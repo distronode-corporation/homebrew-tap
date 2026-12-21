@@ -37,9 +37,10 @@ so an automatic `brew update` leaves the checkout alone. Push your branch with
 `git push fork <branch>` and open the pull request from it. When you are done,
 `git switch main` puts the tap back on `main`.
 
-For the scripts and workflows you also need ShellCheck and actionlint
-(`brew install shellcheck actionlint`), and to measure the script coverage, jq and
-Ruby 3.2 or later with the `bashcov` gem (`gem install bashcov`); see the local gate.
+For the scripts and workflows, install ShellCheck and actionlint
+(`brew install shellcheck actionlint`). For the REUSE check, install pipx
+(`brew install pipx`). To measure script coverage, you need jq and Ruby 3.2 or
+later with the `bashcov` gem (`gem install bashcov`). See the local gate below.
 
 ## How a cask or formula change is proposed
 
@@ -124,9 +125,8 @@ actionlint
 recipe from its own version and checksum and compares it byte for byte, so a recipe
 edited without its generator (or the other way round) fails it.
 
-For any new file, run the separate REUSE check with `pipx run reuse lint`.
-If REUSE cannot detect file encodings, run
-`pipx run --spec 'reuse[charset-normalizer]' reuse lint`.
+For new files, run the same REUSE version as CI with
+`pipx run --spec 'reuse[charset-normalizer]==6.3.0' reuse lint`.
 
 ## Coding standards
 
@@ -186,7 +186,7 @@ registry's tarball of the release.
 ## Rules CI enforces
 
 The [`audit`](.github/workflows/audit.yml) workflow runs on every push to `main`, every
-pull request and once a week:
+pull request and once a week. The checks below also include the separate REUSE workflow.
 
 - **brew style and audit:** `brew style` and `brew audit --strict --os all --arch all`
   over every cask and formula, and the same audit run against a planted bad cask, which
@@ -202,7 +202,7 @@ pull request and once a week:
 - **REUSE:** [the REUSE workflow](.github/workflows/reuse.yml) runs `reuse lint`
   to check every file for SPDX copyright and licence information. For a missing
   header, run
-  `reuse annotate --license BSD-2-Clause --copyright "Distronode Corporation" --exclude-year <file>`.
+  `pipx run --spec 'reuse[charset-normalizer]==6.3.0' reuse annotate --license BSD-2-Clause --copyright "Distronode Corporation" --exclude-year <file>`.
   For a file that cannot carry a comment, add an entry in `REUSE.toml`.
 - **gitleaks:** secrets anywhere in the history.
 - **hygiene:** no en or em dashes in any tracked file (use commas, periods or
