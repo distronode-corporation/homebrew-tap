@@ -94,6 +94,6 @@ default branch ruleset, not by the workflows.
 | Script | Used by | Does |
 | --- | --- | --- |
 | `.github/scripts/changelog-add.sh` | the bump workflows | adds one line to CHANGELOG.md under today's date and a Keep a Changelog section |
-| `.github/scripts/release.sh` | `release.yml` | the next `YYYY.MM.DD.N` tag, and the release notes (the CHANGELOG lines since the previous tag) |
+| `.github/scripts/release.sh` | `release.yml` | the next `YYYY.MM.DD.N` tag, the previous tag (the nearest tagged ancestor), and the release notes (the CHANGELOG lines since the previous tag) |
 | `.github/scripts/test-scripts.sh` | `audit.yml`, `script tests` | the tests for every script above and the three generators |
 | `.github/scripts/coverage.sh` | `audit.yml`, `script tests` | runs the tests under bashcov and enforces the 100 percent floor |

@@ -109,25 +109,20 @@ jobs:
               --certificate-identity "https://github.com/$GITHUB_REPOSITORY/.github/workflows/release.yml@refs/heads/main" \
               --certificate-oidc-issuer https://token.actions.githubusercontent.com
           }
-          # previous_of <ref> [tag to leave out]: the newest release tag reachable from
-          # <ref>, by version order, using the same strict pattern as every other filter.
-          previous_of() {
-            git tag --merged "$1" | grep -E '^[0-9]{4}\.[0-9]{2}\.[0-9]{2}\.[1-9][0-9]*$' |
-              grep -vxF "${2:-}" | sort -V | tail -n 1 || true
-          }
           # A re-run after the tag was pushed (a later step or the release job failed):
           # verify the existing tag and hand it on, so its GitHub Release is still made.
           existing="$(git tag --points-at "$COMMIT" | grep -E '^[0-9]{4}\.[0-9]{2}\.[0-9]{2}\.[1-9][0-9]*$' | head -n 1 || true)"
           if [ -n "$existing" ]; then
             verify "$existing"
-            previous="$(previous_of "$COMMIT" "$existing")"
+            previous="$(.github/scripts/release.sh previous-tag "$COMMIT" "$existing")"
             echo "::notice::$COMMIT is already tagged $existing (verified); the release job publishes its GitHub Release if it is missing."
             echo "tag=$existing" >>"$GITHUB_OUTPUT"
             echo "previous=$previous" >>"$GITHUB_OUTPUT"
             exit 0
           fi
-          # The newest release tag that is an ancestor of this commit is the previous one.
-          previous="$(previous_of "$COMMIT")"
+          # The previous release is the nearest tagged ancestor of this commit, which is not
+          # always the highest version (a re-run of an older commit is tagged late).
+          previous="$(.github/scripts/release.sh previous-tag "$COMMIT")"
           if [ -n "$previous" ] && git diff --quiet "refs/tags/$previous" "$COMMIT" -- CHANGELOG.md; then
             echo "::notice::CHANGELOG.md has not changed since $previous. Nothing to release."
             echo "tag=" >>"$GITHUB_OUTPUT"

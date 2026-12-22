@@ -17,12 +17,14 @@
 #   that is not one, and text that would break out of the sed substitution must exit
 #   non-zero with a FATAL message and print nothing on stdout.
 # - changelog-add.sh: every placement rule and every refusal, on scratch copies.
-# - release.sh: the CalVer tag rule and the release notes, in a scratch repository.
+# - release.sh: the CalVer tag rule, the previous tag and the release notes, in a
+#   scratch repository.
 # - The merge queue: audit.yml and codeql.yml, which produce the required checks, run on
 #   merge_group and cancel superseded queue runs.
 # - version-order.sh: every ordering rule and every refusal, and that each bump workflow
 #   refuses an older release through it.
-# - release.yml: the gitsign download retries, within a limit the tag job has room for.
+# - release.yml: the gitsign download retries, within a limit the tag job has room for,
+#   and the previous tag comes from release.sh.
 #
 # Run from the repository root. It needs bash, git, awk, sed and grep, and writes only
 # under a temporary directory it removes. Exit status 0 means every test passed.
@@ -399,6 +401,31 @@ expect_refusal "release.sh notes refuses a commit not in the repository" in_repo
 expect_refusal "release.sh notes refuses a previous tag that is not CalVer" in_repo notes v1.0.0 "$two"
 expect_refusal "release.sh notes refuses a previous tag that does not exist" in_repo notes 2025.01.01.1 "$two"
 expect_refusal "release.sh notes refuses one argument" in_repo notes "$two"
+
+expect_output "release.sh previous-tag: a commit's own tag is the nearest one" 2026.01.01.1 in_repo previous-tag "$one"
+expect_output "release.sh previous-tag: nothing when the only tag is left out" '' in_repo previous-tag "$one" 2026.01.01.1
+# `two` is released, then `between`, an older commit whose own run had failed, is re-run
+# and gets the later version. `three` comes after both.
+g checkout --quiet -b rerun "$one"
+g commit --quiet --allow-empty -m between
+between="$(g rev-parse HEAD)"
+"$add" "$repo/CHANGELOG.md" 2026-01-02 Changed 'released once' >/dev/null
+g commit --quiet -am newer
+newer="$(g rev-parse HEAD)"
+g tag 2026.01.02.9 "$newer"
+g tag 2026.01.02.10 "$between"
+g tag 2026.01.02.x "$newer"
+g commit --quiet --allow-empty -m three
+three="$(g rev-parse HEAD)"
+expect_output "release.sh previous-tag: the nearest ancestor, not the highest version" 2026.01.02.9 in_repo previous-tag "$three"
+expect_output "release.sh notes: a re-run of an older commit repeats no released line" \
+  'No CHANGELOG.md entries since 2026.01.02.9.' in_repo notes "$(in_repo previous-tag "$three")" "$three"
+expect_output "release.sh previous-tag: a re-run looks behind its commit, not at newer releases" 2026.01.01.1 \
+  in_repo previous-tag "$between" 2026.01.02.10
+expect_refusal "release.sh previous-tag refuses a short commit SHA" in_repo previous-tag "${two:0:12}"
+expect_refusal "release.sh previous-tag refuses a commit not in the repository" in_repo previous-tag "$(printf '%040d' 0)"
+expect_refusal "release.sh previous-tag refuses no commit" in_repo previous-tag
+
 printf '# Changelog\n\nNo days.\n' >"$repo/CHANGELOG.md"
 g commit --quiet -am none
 expect_refusal "release.sh notes refuses a first release with no dated section" in_repo notes "" "$(g rev-parse HEAD)"
@@ -498,6 +525,15 @@ if grep -qF "curl -fsSL --proto '=https' --retry 3 --retry-all-errors --max-time
   ok "release.yml retries the gitsign download, within a time limit"
 else
   not_ok "release.yml retries the gitsign download, within a time limit"
+fi
+
+# Every previous tag release.yml uses is release.sh's, tested above: it lists merged tags
+# nowhere itself.
+if [ "$(grep -cF ".github/scripts/release.sh previous-tag \"\$COMMIT\"" "$root/.github/workflows/release.yml")" = 2 ] &&
+  ! grep -qF -e '--merged' "$root/.github/workflows/release.yml"; then
+  ok "release.yml takes the previous tag from release.sh"
+else
+  not_ok "release.yml takes the previous tag from release.sh"
 fi
 
 echo
