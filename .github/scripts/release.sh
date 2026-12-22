@@ -54,11 +54,11 @@ previous_tag() {
   [[ "$commit" =~ ^[0-9a-f]{40}$ ]] || die "commit '$commit' is not a full commit SHA."
   git cat-file -e "$commit^{commit}" 2>/dev/null || die "commit $commit is not in this repository."
   merged="$(git tag --merged "$commit" --sort=version:refname)"
-  while read -r tag; do
+  for tag in $merged; do
     if ! [[ "$tag" =~ $tag_re ]] || [ "$tag" = "$leave_out" ]; then continue; fi
     # On a linear history the nearest tag is the one that has all the others behind it.
     if [ -z "$nearest" ] || git merge-base --is-ancestor "refs/tags/$nearest" "refs/tags/$tag"; then nearest="$tag"; fi
-  done <<<"$merged"
+  done
   if [ -n "$nearest" ]; then echo "$nearest"; fi
 }
 
