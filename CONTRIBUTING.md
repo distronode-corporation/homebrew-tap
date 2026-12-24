@@ -166,8 +166,12 @@ Each bump writes its own CHANGELOG.md line in the same commit as the recipe, wit
 repository, so a bump run pushes its `bump/<name>-<version>` branch, dispatches
 `audit.yml` on it and then fails with a link that opens the pull request; a maintainer
 opens it, and a code owner approves it like any other change. Two bump pull requests
-open at once both add to the top of CHANGELOG.md, so the second needs its branch
-updated, and that conflict resolved, after the first merges.
+open at once both add to the top of CHANGELOG.md, so the second is in conflict after the
+first merges. Its next daily run writes the bump again on `main`, pushes it to the same
+branch and dispatches the checks again; it then needs a new approval. To not wait for
+that, run the bump workflow from the Actions tab. A conflicting bump branch that holds
+someone else's commit is left as it is, and the run fails until the conflict is resolved
+by hand.
 
 A bump by hand should be rare. Either way the `sha256` is computed from the file the
 recipe downloads: a cask's `.dmg` from its GitHub Release, the formula's tarball from the

@@ -23,6 +23,8 @@
 #   merge_group and cancel superseded queue runs.
 # - version-order.sh: every ordering rule and every refusal, and that each bump workflow
 #   refuses an older release through it.
+# - bump-branch.sh: every answer and every refusal, and each bump workflow's own branch
+#   step, run against a scratch remote where another bump merged first.
 # - release.yml: the gitsign download retries, within a limit the tag job has room for,
 #   and the previous tag comes from release.sh.
 #
@@ -499,6 +501,163 @@ for pair in bump:district-ai-cask bump-bridgewatch:bridgewatch-cask bump-worldin
     ok "$wf.yml compares versions only through version-order.sh"
   fi
 done
+
+### bump-branch.sh
+
+# Two bumps open at once both add to the top of CHANGELOG.md, so merging one leaves the
+# other in conflict. Each bump workflow then has to rebuild its branch.
+bot_name="github-actions[bot]"
+bot_email="41898282+github-actions[bot]@users.noreply.github.com"
+
+# as <name> <email> <git arguments>: git with that identity and nothing signed.
+as() {
+  local name="$1" email="$2"
+  shift 2
+  git -c user.name="$name" -c user.email="$email" -c commit.gpgsign=false "$@"
+}
+
+# new_tap: a scratch remote holding this tap's recipes, scripts and CHANGELOG.md on main.
+new_tap() {
+  rm -rf "$work/tap.git" "$work/seed"
+  git init --quiet --bare --initial-branch=main "$work/tap.git"
+  git init --quiet --initial-branch=main "$work/seed"
+  mkdir "$work/seed/.github"
+  cp -R "$scripts" "$work/seed/.github/scripts"
+  cp -R "$root/Casks" "$root/Formula" "$root/CHANGELOG.md" "$work/seed/"
+  git -C "$work/seed" add .
+  as test test@example.invalid -C "$work/seed" commit --quiet -m seed
+  git -C "$work/seed" push --quiet "$work/tap.git" main
+}
+
+# run_bump <workflow>: the workflow's own "Write the ... and push the branch" step, run
+# in a fresh clone as deep as its checkout asks for. Leaves the step's outputs in
+# $work/outputs and its log in $work/log.
+run_bump() {
+  local f="$root/.github/workflows/$1.yml" depth=(--depth 1) source
+  if grep -qE '^          fetch-depth: 0( #.*)?$' "$f"; then depth=(); fi
+  source="$(sed -n 's/^      SOURCE: //p' "$f")"
+  awk '
+    /^      - name: Write the .* and push the branch$/ { step = 1; next }
+    step && /^      [-#]/ { exit }
+    step && /^        run: \|$/ { run = 1; next }
+    run { sub(/^          /, ""); print }
+  ' "$f" >"$work/step.sh"
+  [ -s "$work/step.sh" ] || return 1
+  rm -rf "$work/clone" "$work/outputs"
+  git clone --quiet ${depth[@]+"${depth[@]}"} "file://$work/tap.git" "$work/clone"
+  (cd "$work/clone" && env GITHUB_OUTPUT="$work/outputs" GH_TOKEN=none SOURCE="$source" \
+    CASK="$(sed -n 's/^      CASK: //p' "$f")" FORMULA="$(sed -n 's/^      FORMULA: //p' "$f")" \
+    VERSION=99.0.0 BUILD=99999 SHA256="$good_sha" bash "$work/step.sh") >"$work/log" 2>&1
+}
+
+# tap_git <arguments>: git in the scratch remote.
+tap_git() { git -C "$work/tap.git" "$@"; }
+
+# merge_bump <branch>: squash the branch onto main, as the merge queue does.
+merge_bump() {
+  local tree
+  tree="$(tap_git merge-tree --write-tree main "$1")"
+  tap_git update-ref refs/heads/main "$(as test test@example.invalid -C "$work/tap.git" commit-tree "$tree" -p main -m "$1")"
+}
+
+for pair in bump:bump-bridgewatch bump-bridgewatch:bump-worldinmotion bump-worldinmotion:bump; do
+  first="${pair%%:*}"
+  wf="${pair#*:}"
+  new_tap
+  run_bump "$first" || not_ok "$first.yml pushes its bump branch" "$(cat "$work/log")"
+  merged="$(sed -n 's/^branch=//p' "$work/outputs")"
+  run_bump "$wf" || not_ok "$wf.yml pushes its bump branch" "$(cat "$work/log")"
+  branch="$(sed -n 's/^branch=//p' "$work/outputs")"
+  merge_bump "$merged"
+  old="$(tap_git rev-parse "$branch")"
+  if tap_git merge-tree --write-tree main "$branch" >/dev/null; then
+    not_ok "$wf.yml: the scratch bumps conflict" "$branch still merges after $merged"
+  fi
+
+  status=0
+  run_bump "$wf" || status=$?
+  recipe="$(sed -n -e 's/^      CASK: //p' -e 's/^      FORMULA: //p' "$root/.github/workflows/$wf.yml")"
+  if [ "$status" = 0 ] && grep -qx pushed=true "$work/outputs" &&
+    tree="$(tap_git merge-tree --write-tree main "$branch")" &&
+    [ "$(tap_git diff --name-only main "$tree")" = "$(printf '%s\n' CHANGELOG.md "$recipe" | LC_ALL=C sort)" ] &&
+    [ "$(tap_git diff --numstat main "$tree" -- CHANGELOG.md | cut -f 1,2)" = "1"$'\t'"0" ]; then
+    ok "$wf.yml rebuilds its branch when another merged bump left it in conflict"
+  else
+    not_ok "$wf.yml rebuilds its branch when another merged bump left it in conflict" "status $status; outputs: $(cat "$work/outputs"); log: $(cat "$work/log")"
+  fi
+  if [ "$(tap_git rev-parse "$branch")" != "$old" ] && tap_git merge-base --is-ancestor "$old" "$branch"; then
+    ok "$wf.yml keeps the old branch's commits, so the push needs no force"
+  else
+    not_ok "$wf.yml keeps the old branch's commits, so the push needs no force"
+  fi
+  # dco.yml checks every commit the branch adds, the joining merge included.
+  if [ "$(tap_git log --format='%an <%ae>' "main..$branch" | sort -u)" = "$bot_name <$bot_email>" ] &&
+    [ "$(tap_git log --format='%(trailers:key=Signed-off-by,valueonly,separator=)' "main..$branch" | sort -u)" = "$bot_name <$bot_email>" ]; then
+    ok "$wf.yml signs off every commit on a rebuilt branch"
+  else
+    not_ok "$wf.yml signs off every commit on a rebuilt branch" "$(tap_git log --format='%h %an <%ae>%n%b' "main..$branch")"
+  fi
+
+  old="$(tap_git rev-parse "$branch")"
+  if run_bump "$wf" && grep -qx pushed=false "$work/outputs" && [ "$(tap_git rev-parse "$branch")" = "$old" ]; then
+    ok "$wf.yml leaves a branch that still merges alone"
+  else
+    not_ok "$wf.yml leaves a branch that still merges alone" "$(cat "$work/log")"
+  fi
+done
+
+# The script's own answers, in a repository whose origin/* refs are written directly.
+repo="$work/bumps"
+git init --quiet --initial-branch=main "$repo"
+person() { as test test@example.invalid -C "$repo" "$@"; }
+# commit_line <email> <line>: write the line as the file's whole content.
+commit_line() {
+  echo "$2" >"$repo/file"
+  git -C "$repo" add file
+  as committer "$1" -C "$repo" commit --quiet -m "$2"
+}
+publish() { git -C "$repo" update-ref "refs/remotes/origin/$1" HEAD; }
+bump_branch() (cd "$repo" && "$scripts/bump-branch.sh" "$@")
+# expect_state <name> <branch> <answer>
+expect_state() {
+  local got status=0
+  got="$(bump_branch "$2" 2>"$work/err")" || status=$?
+  if [ "$status" = 0 ] && [ "$got" = "$3" ]; then
+    ok "$1"
+  else
+    not_ok "$1" "status $status; stdout: $got; stderr: $(cat "$work/err")"
+  fi
+}
+commit_line test@example.invalid base
+git -C "$repo" switch --quiet -c bot-only
+commit_line "$bot_email" bump
+publish bot-only
+git -C "$repo" switch --quiet -c edited
+commit_line test@example.invalid edit
+publish edited
+git -C "$repo" switch --quiet main
+person commit --quiet --allow-empty -m "unrelated change"
+expect_state "bump-branch.sh: no such branch is absent" missing absent
+expect_state "bump-branch.sh: a branch that merges is current" bot-only current
+expect_state "bump-branch.sh: a branch that merges is current, whoever committed to it" edited current
+git -C "$repo" switch --quiet -c updated bot-only
+person merge --quiet --no-edit main
+publish updated
+git -C "$repo" switch --quiet main
+commit_line test@example.invalid other
+expect_state "bump-branch.sh: a branch in conflict is stale" bot-only stale
+expect_state "bump-branch.sh: a person's Update branch merge does not block a rebuild" updated stale
+expect_refusal "bump-branch.sh refuses to rebuild over a person's commit" bump_branch edited
+git -C "$repo" switch --quiet --orphan unrelated
+commit_line "$bot_email" unrelated
+publish unrelated
+git -C "$repo" switch --quiet main
+expect_refusal "bump-branch.sh refuses a branch git cannot compare" bump_branch unrelated
+expect_refusal "bump-branch.sh refuses no argument" bump_branch
+expect_refusal "bump-branch.sh refuses two arguments" bump_branch bot-only edited
+git clone --quiet --depth 1 "file://$repo" "$work/shallow"
+repo="$work/shallow"
+expect_refusal "bump-branch.sh refuses a shallow clone" bump_branch bot-only
 
 # The merge queue: each workflow behind a required check (audit.yml and codeql.yml) runs on
 # merge_group, or a queued pull request waits for a check that never reports, and its queue
