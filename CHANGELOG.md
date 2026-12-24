@@ -24,6 +24,10 @@ lines this file gained since the previous tag, so no entry is left out of the no
 
 - A bump pull request left in conflict because another bump merged first is written again on `main` by its next run, instead of staying stuck behind green runs (#75).
 
+### Changed
+
+- `worldinmotion` 2.2.0: worldinmotion 2.2.0 ([release notes](https://github.com/distronode-corporation/worldinmotion/releases/tag/v2.2.0)).
+
 ## 2026-12-22
 
 ### Fixed
