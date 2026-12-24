@@ -50,13 +50,14 @@ if [ "$status" = 0 ]; then
 fi
 [ "$status" = 1 ] || die "git could not compare $branch with HEAD (status $status)."
 
-commits="$(git log --format='%H %ae %P' "HEAD..$ref")"
-while read -r commit email first second; do
+commits="$(git rev-list "HEAD..$ref")"
+for commit in $commits; do
+  read -r email first second <<<"$(git log -1 --format='%ae %P' "$commit")"
   [ "$email" != "$bot" ] || continue
   if [ -n "$second" ] && tree="$(git merge-tree --write-tree "$first" "$second" 2>/dev/null)" &&
     [ "$tree" = "$(git rev-parse "$commit^{tree}")" ]; then
     continue
   fi
   die "$branch conflicts with HEAD and holds changes the bump workflows did not make (${commit:0:7}). Resolve the conflict by hand."
-done <<<"$commits"
+done
 echo stale
