@@ -15,8 +15,9 @@
 # - `stale`: it does not, so write the bump again on HEAD. Every bump adds to the top of
 #   CHANGELOG.md, so merging one leaves any other open bump in this state.
 #
-# A stale branch holding a commit that is neither a merge nor the bump workflows' own is
-# refused: writing the bump again would drop that change, so a person resolves it.
+# A stale branch holding a commit that is neither the bump workflows' own nor exactly git's
+# own merge of its two parents, as "Update branch" makes, is refused: writing the bump again
+# would drop that change, so a person resolves it.
 #
 # Called by the three bump workflows before they write a recipe. It reads the origin/*
 # refs of a full clone (`fetch-depth: 0`) and changes nothing.
@@ -49,8 +50,13 @@ if [ "$status" = 0 ]; then
 fi
 [ "$status" = 1 ] || die "git could not compare $branch with HEAD (status $status)."
 
-authors="$(git log --no-merges --format='%ae' "HEAD..$ref")"
-if grep -qvxF -- "$bot" <<<"$authors"; then
-  die "$branch conflicts with HEAD and holds commits the bump workflows did not make. Resolve the conflict by hand."
-fi
+commits="$(git log --format='%H %ae %P' "HEAD..$ref")"
+while read -r commit email first second; do
+  [ "$email" != "$bot" ] || continue
+  if [ -n "$second" ] && tree="$(git merge-tree --write-tree "$first" "$second" 2>/dev/null)" &&
+    [ "$tree" = "$(git rev-parse "$commit^{tree}")" ]; then
+    continue
+  fi
+  die "$branch conflicts with HEAD and holds changes the bump workflows did not make (${commit:0:7}). Resolve the conflict by hand."
+done <<<"$commits"
 echo stale

@@ -544,7 +544,8 @@ run_bump() {
   ' "$f" >"$work/step.sh"
   [ -s "$work/step.sh" ] || return 1
   rm -rf "$work/clone" "$work/outputs"
-  git clone --quiet ${depth[@]+"${depth[@]}"} "file://$work/tap.git" "$work/clone"
+  # The step commits with the bot's identity, which has no key to sign with here.
+  git clone --quiet -c commit.gpgsign=false ${depth[@]+"${depth[@]}"} "file://$work/tap.git" "$work/clone"
   (cd "$work/clone" && env GITHUB_OUTPUT="$work/outputs" GH_TOKEN=none SOURCE="$source" \
     CASK="$(sed -n 's/^      CASK: //p' "$f")" FORMULA="$(sed -n 's/^      FORMULA: //p' "$f")" \
     VERSION=99.0.0 BUILD=99999 SHA256="$good_sha" bash "$work/step.sh") >"$work/log" 2>&1
@@ -563,6 +564,12 @@ merge_bump() {
 for pair in bump:bump-bridgewatch bump-bridgewatch:bump-worldinmotion bump-worldinmotion:bump; do
   first="${pair%%:*}"
   wf="${pair#*:}"
+  # A run started by hand can name any branch; the bump is always written on main.
+  if [ "$(grep -A5 'uses: actions/checkout@' "$root/.github/workflows/$wf.yml" | grep -cE '^          ref: main( #.*)?$')" = 1 ]; then
+    ok "$wf.yml checks out main, whichever branch it is started from"
+  else
+    not_ok "$wf.yml checks out main, whichever branch it is started from"
+  fi
   new_tap
   run_bump "$first" || not_ok "$first.yml pushes its bump branch" "$(cat "$work/log")"
   merged="$(sed -n 's/^branch=//p' "$work/outputs")"
@@ -648,6 +655,22 @@ commit_line test@example.invalid other
 expect_state "bump-branch.sh: a branch in conflict is stale" bot-only stale
 expect_state "bump-branch.sh: a person's Update branch merge does not block a rebuild" updated stale
 expect_refusal "bump-branch.sh refuses to rebuild over a person's commit" bump_branch edited
+# A conflict that a person resolved in the merge commit itself.
+git -C "$repo" switch --quiet -c resolved bot-only
+person merge --quiet main >/dev/null 2>&1 || true
+echo resolved >"$repo/file"
+git -C "$repo" add file
+person commit --quiet -m "resolved by hand"
+publish resolved
+# A branch that a bump workflow rebuilt, with its own "ours" merge.
+git -C "$repo" switch --quiet -c rebuilt main
+commit_line "$bot_email" "bump again"
+as "$bot_name" "$bot_email" -C "$repo" merge --quiet -s ours -m replace bot-only
+publish rebuilt
+git -C "$repo" switch --quiet main
+commit_line test@example.invalid "yet another"
+expect_refusal "bump-branch.sh refuses to rebuild over a conflict that a person resolved" bump_branch resolved
+expect_state "bump-branch.sh: a rebuilt branch in conflict again is stale" rebuilt stale
 git -C "$repo" switch --quiet --orphan unrelated
 commit_line "$bot_email" unrelated
 publish unrelated
