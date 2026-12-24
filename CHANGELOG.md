@@ -18,6 +18,12 @@ GitHub cancelled for a newer one. Each tag's GitHub Release lists the
 lines this file gained since the previous tag, so no entry is left out of the notes. How to verify a tag is in
 [SECURITY-MODEL.md](SECURITY-MODEL.md#verifying-a-release).
 
+## 2026-12-22
+
+### Fixed
+
+- A release's notes start from the nearest earlier release in the history of `main`, not from the highest tag. After a re-run tagged an older commit late, the next release repeated lines that were already released, or was cut with nothing new (#76).
+
 ## 2026-12-21
 
 ### Fixed

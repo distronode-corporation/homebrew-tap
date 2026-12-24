@@ -5,12 +5,18 @@
 # SPDX-License-Identifier: BSD-2-Clause
 
 #
-# The two decisions release.yml makes, kept here so they are tested:
+# The three decisions release.yml makes, kept here so they are tested:
 #
 #   .github/scripts/release.sh next-tag <YYYY-MM-DD> [existing tag ...]
 #     Print the next CalVer tag for that UTC day: YYYY.MM.DD.N, where N is one more
 #     than the highest N any existing tag of that day has (1 for the day's first).
 #     Existing tags that are not of the form YYYY.MM.DD.N are ignored.
+#
+#   .github/scripts/release.sh previous-tag <commit> [tag to leave out]
+#     Print the release tag nearest to <commit> among its ancestors (or on it), run
+#     inside the repository; nothing when there is none. Nearest in history, not the
+#     highest version: a re-run of an older commit gives that commit a later version than
+#     a release that already contains it.
 #
 #   .github/scripts/release.sh notes <previous tag | ""> <commit>
 #     Print the release notes for <commit>, run inside the repository: the lines
@@ -42,6 +48,20 @@ next_tag() {
   echo "$prefix.$((highest + 1))"
 }
 
+previous_tag() {
+  [ "$#" = 1 ] || [ "$#" = 2 ] || die "usage: release.sh previous-tag <commit> [tag to leave out]"
+  local commit="$1" leave_out="${2:-}" nearest="" merged tag
+  [[ "$commit" =~ ^[0-9a-f]{40}$ ]] || die "commit '$commit' is not a full commit SHA."
+  git cat-file -e "$commit^{commit}" 2>/dev/null || die "commit $commit is not in this repository."
+  merged="$(git tag --merged "$commit" --sort=version:refname)"
+  for tag in $merged; do
+    if ! [[ "$tag" =~ $tag_re ]] || [ "$tag" = "$leave_out" ]; then continue; fi
+    # On a linear history the nearest tag is the one that has all the others behind it.
+    if [ -z "$nearest" ] || git merge-base --is-ancestor "refs/tags/$nearest" "refs/tags/$tag"; then nearest="$tag"; fi
+  done
+  if [ -n "$nearest" ]; then echo "$nearest"; fi
+}
+
 notes() {
   [ "$#" = "2" ] || die "usage: release.sh notes <previous tag | \"\"> <commit>"
   local previous="$1" commit="$2" lines
@@ -67,11 +87,12 @@ notes() {
   printf '%s\n' "$lines"
 }
 
-[ "$#" -ge 1 ] || die "usage: release.sh next-tag|notes ..."
+[ "$#" -ge 1 ] || die "usage: release.sh next-tag|previous-tag|notes ..."
 command="$1"
 shift
 case "$command" in
   next-tag) next_tag "$@" ;;
+  previous-tag) previous_tag "$@" ;;
   notes) notes "$@" ;;
-  *) die "unknown command '$command'; use next-tag or notes." ;;
+  *) die "unknown command '$command'; use next-tag, previous-tag or notes." ;;
 esac
