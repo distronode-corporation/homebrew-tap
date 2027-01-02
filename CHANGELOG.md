@@ -18,6 +18,12 @@ GitHub cancelled for a newer one. Each tag's GitHub Release lists the
 lines this file gained since the previous tag, so no entry is left out of the notes. How to verify a tag is in
 [SECURITY-MODEL.md](SECURITY-MODEL.md#verifying-a-release).
 
+## 2027-01-02
+
+### Changed
+
+- `worldinmotion` 3.0.0: worldinmotion 3.0.0 ([release notes](https://github.com/distronode-corporation/worldinmotion/releases/tag/v3.0.0)).
+
 ## 2026-12-27
 
 ### Changed
